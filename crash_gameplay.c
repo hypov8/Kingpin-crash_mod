@@ -61,7 +61,7 @@ void RestartGame (){
 	int i;
 
 	gi.bprintf (PRINT_HIGH, "Restarting Game.\n");
-	for_each_player (doot,i){
+	for_each_player(doot,i){
 		doot->client->pers.bagcash = 0;
 		doot->client->pers.currentcash = 0;
 		doot->client->resp.score = 0;
@@ -71,7 +71,7 @@ void RestartGame (){
 	team_cash[1] = 0;
 	team_cash[2] = 0;
 	UPDATESCORE
-	MatchEnd();
+	CrashRoundRestart();
 }
 
 
@@ -96,7 +96,6 @@ void ResetServer () // completely resets the server including map
 
 void MatchStart()  // start the match
 {
-
 	// snap - pick according to map VIP/BOMB
 	if(level.crash_gametype == VIP_MAP)
 		Assign_VIP();
@@ -108,8 +107,6 @@ void MatchStart()  // start the match
 		
 	level.modeset = FINALCOUNT;
 	level.startframe = level.framenum;
-
-
 }
 
 
@@ -122,36 +119,40 @@ void SpawnPlayers ()  // Same idea but 1 player per team
 	team1 = false;
 	team2 = false;
 
-	for_each_player (self,i)
+	//spawn 2 players and 
+	for_each_player(self,i)
 	{
-		if (self->inuse && (!team1 || !team2) )
+		if (self->client->resp.is_spawn)
+			continue;
+
+		if (!team1)
 		{
-
-		if ((self->client->pers.team == 1) && (!team1) && (!self->client->resp.is_spawn))
+			if (self->client->pers.team == 1)
+			{
+				self->playing_ingame = TRUE;
+				ClientBeginDeathmatch(self);
+				self->client->resp.is_spawn = true;
+				team1 = true;
+			}
+		}
+		if (!team2)
 		{
-
-			self->playing_ingame = TRUE;
-			ClientBeginDeathmatch( self );
-
-			self->client->resp.is_spawn = true;
-			team1 = true;
-
-		}
-		if ((self->client->pers.team == 2) && (!team2) && (!self->client->resp.is_spawn))
-		{
-
-			self->playing_ingame = TRUE;
-			ClientBeginDeathmatch( self );	
-
-			self->client->resp.is_spawn = true;
-			team2 = true;
-
+			if (self->client->pers.team == 2)
+			{
+				self->playing_ingame = TRUE;
+				ClientBeginDeathmatch(self);
+				self->client->resp.is_spawn = true;
+				team2 = true;
+			}
 		}
 
-		}
+		//found 2
+		if (team1 && team2)
+			break;
 	}
 
-	if ((!team1) && (!team2))
+	//no more to spawn
+	if (!team1 && !team2)
 		level.is_spawn = true;
 }
 
@@ -269,16 +270,15 @@ void Start_Match () // Starts the match
 	{
 		self = &g_edicts[(int)maxclients->value + i + 1];
 		self->svflags |= SVF_NOCLIENT;
+		self->solid = SOLID_NOT; //stop shoting corps that dont exist
 	}
 }
 
 
-void MatchEnd () // end of the match
+void CrashRoundRestart () // end of the match
 {
-
 	level.modeset = PUBLICROUNDSETUP;
 	level.startframe = level.framenum;
-
 }
 
 void CheckAllPlayersSpawned () // when starting a match this function is called until all the players are in the game
@@ -301,11 +301,13 @@ void CheckAllPlayersSpawned () // when starting a match this function is called 
 			respawn_breakables();
 		}
 
-		for_each_player (doot,i)
+		for_each_player(doot,i)
 		{
-			if(doot->client->pers.team == 1 && doot->playing_ingame == TRUE)
+			if (doot->playing_ingame == FALSE)
+				continue;
+			if(doot->client->pers.team == 1)
 				team1++;
-			else if(doot->client->pers.team == 2 && doot->playing_ingame == TRUE)
+			else if(doot->client->pers.team == 2)
 				team2++;
 		}
 
@@ -316,7 +318,7 @@ void CheckAllPlayersSpawned () // when starting a match this function is called 
 			gi.bprintf (PRINT_HIGH, "PREMATCH mode, game will start when each team has at least 1 player.\n");
 		}
 		// MH: trigger scoreboard updates
-		for_each_player (doot,i)
+		for_each_player(doot,i)
 			doot->client->resp.scoreboard_frame = 0;
 	}
 		
@@ -358,7 +360,7 @@ void CheckRestartRound ()
 		|| level.framenum > 0x100000) // MH: reset if map started a long time ago, before counters overflow
 	{
 		if(level.framenum > level.startframe + 500){
-			for_each_player (doot,k){
+			for_each_player(doot,k){
 				clients++;
 			}
 			if(clients == 0){
@@ -371,21 +373,23 @@ void CheckRestartRound ()
 	// if client triggers a win or loss, then start round over, don't give them a win though
 	// 1 second delay before next round start on ROUND_RESTART
 	// OR 7 sec delay on any other round start type
-	if(level.roundover){
-		if(!level.matchend_msg){
+	if(level.roundover)
+	{
+		if(!level.matchend_msg)
+		{
 			gi.bprintf (PRINT_HIGH, "Restarting Round.\n");
-			for_each_player (doot,k){
+			for_each_player(doot,k){
 				doot->client->showscores = SCORE_R_RESTART;
 				doot->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
 			}
 			level.matchend_msg = TRUE;
 		}
 		if(level.framenum > level.round_end_frame + 60)
-			MatchEnd();	
+			CrashRoundRestart();	
 		return;
 	}
 
-	for_each_player (doot,k)
+	for_each_player(doot,k)
 	{
 		if(doot->client->pers.team == 1){
 			team1ready = TRUE;
@@ -446,18 +450,16 @@ void matchend_msg ()
 			team_cash[2]++;
 			UPDATESCORE
 			break;
-		case TIMELIMIT_HIT:
+		case TIMELIMIT_HIT_VIP:
 			gi.bprintf (PRINT_HIGH, "Timelimit hit.\n");
-			if(level.crash_gametype == VIP_MAP){
-				gi.bprintf(PRINT_HIGH, "VIP Did Not Escape!\n" TEAM_NAME_2 " Wins Round %d!\n", level.roundnum);
-				team_cash[2]++;
-				UPDATESCORE
-			}
-			else if(level.crash_gametype == BOMB_MAP){
-				gi.bprintf(PRINT_HIGH, "Target Not Successfully Bombed!\n" TEAM_NAME_1 " Wins Round %d!\n", level.roundnum);
-				team_cash[1]++;
-				UPDATESCORE
-			}
+			gi.bprintf(PRINT_HIGH, "VIP Did Not Escape!\n" TEAM_NAME_2 " Wins Round %d!\n", level.roundnum);
+			team_cash[2]++;
+			UPDATESCORE
+		case TIMELIMIT_HIT_BOM:
+			gi.bprintf (PRINT_HIGH, "Timelimit hit.\n");
+			gi.bprintf(PRINT_HIGH, "Target Not Successfully Bombed!\n" TEAM_NAME_1 " Wins Round %d!\n", level.roundnum);
+			team_cash[1]++;
+			UPDATESCORE
 			break;
 		case TEAM_1_DEAD:
 			gi.bprintf(PRINT_HIGH, TEAM_NAME_2 " Destroyed The " TEAM_NAME_1 "!\n" TEAM_NAME_2 " Wins Round %d!\n", level.roundnum);
@@ -476,11 +478,14 @@ void matchend_msg ()
 			break;
 	}
 
-	for_each_player (doot,i){
-		doot->client->showscores = SCORE_ROUNDEND;
-		doot->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
+	for_each_player(doot,i)
+	{
+		if (doot->client->pers.team) //hypov8 add. stop specs seeing the scoreboard
+		{
+			doot->client->showscores = SCORE_ROUNDEND;
+			doot->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
+		}
 	}
-
 }
 //snap, changed this function
 void CheckEndMatch () // check if time,frag,cash limits have been reached in a match
@@ -517,11 +522,11 @@ void CheckEndMatch () // check if time,frag,cash limits have been reached in a m
 				case TEAM_1_DEAD:
 					winner = 2;
 					break;
-				case TIMELIMIT_HIT:
-					if (level.crash_gametype == VIP_MAP)
-						winner = 2;
-					else if (level.crash_gametype == BOMB_MAP)
-						winner = 1;
+				case TIMELIMIT_HIT_VIP:
+					winner = 2;
+					break;
+				case TIMELIMIT_HIT_BOM:
+					winner = 1;
 					break;
 			}
 			if (winner)
@@ -530,13 +535,13 @@ void CheckEndMatch () // check if time,frag,cash limits have been reached in a m
 
 		if(level.framenum > level.round_end_frame + 60){
 			level.roundnum++;
-			MatchEnd();
+			CrashRoundRestart();
 		}
 		return;
 	}
 
-	if(level.framenum == level.startframe+10){ // MH: delay reduced from 2s to 1s
-		for_each_player (doot,l)
+	if(level.framenum == level.startframe+MATCH_HOLD_DELAY){ // MH: delay reduced from 2s to 1s
+		for_each_player(doot,l)
 		{
 			if(doot->playing_ingame == TRUE){
 				gi.cprintf(doot, PRINT_CHAT, "RADIO: Let's go\n");
@@ -548,7 +553,7 @@ void CheckEndMatch () // check if time,frag,cash limits have been reached in a m
 		}
 	}
 
-	for_each_player (doot,k)
+	for_each_player(doot,k)
 	{
 		if(doot->playing_ingame == TRUE)
 		{
@@ -595,10 +600,13 @@ void CheckEndMatch () // check if time,frag,cash limits have been reached in a m
 	{
 		level.round_end_frame = level.framenum;
 		level.roundover = TRUE;
-		level.roundover_type = TIMELIMIT_HIT;
+		if(level.crash_gametype == VIP_MAP)
+			level.roundover_type = TIMELIMIT_HIT_VIP;
+		else //if(level.crash_gametype == BOMB_MAP)
+			level.roundover_type = TIMELIMIT_HIT_BOM;
+
 		return;
 	}
-
 }
 
 void CheckVote() // check the timelimit for an admin or map vote

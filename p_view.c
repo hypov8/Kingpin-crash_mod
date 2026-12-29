@@ -331,38 +331,50 @@ SV_CalcGunOffset
 void SV_CalcGunOffset (edict_t *ent)
 {
 	int		i;
-//	float	delta;
+	float	delta;
+	vec_t	*oldviewangles;
 
-	// gun angles from bobbing
-	ent->client->ps.gunangles[ROLL] = xyspeed * bobfracsin * 0.005;
-	ent->client->ps.gunangles[YAW] = xyspeed * bobfracsin * 0.01;
-	if (bobcycle & 1)
+	if (!ent->client->pers.weapon)
+		return;
+
+	// disable gun bobbing when firing the flamethrower because the flame doesn't move with it
+	if (ent->s.renderfx2 & RF2_FLAMETHROWER)
 	{
-		ent->client->ps.gunangles[ROLL] = -ent->client->ps.gunangles[ROLL];
-		ent->client->ps.gunangles[YAW] = -ent->client->ps.gunangles[YAW];
+		VectorClear(ent->client->ps.gunangles);
+	}
+	else
+	{
+		// gun angles from bobbing
+		ent->client->ps.gunangles[ROLL] = xyspeed * bobfracsin * 0.005;
+		ent->client->ps.gunangles[YAW] = xyspeed * bobfracsin * 0.01;
+		if (bobcycle & 1)
+		{
+			ent->client->ps.gunangles[ROLL] = -ent->client->ps.gunangles[ROLL];
+			ent->client->ps.gunangles[YAW] = -ent->client->ps.gunangles[YAW];
+		}
+
+		ent->client->ps.gunangles[PITCH] = xyspeed * bobfracsin * 0.005;
+
+		// gun angles from delta movement (modified to keep gun aligned)
+		oldviewangles = ent->client->oldviewangles[(level.framenum - 1) & 7];
+		for (i = 0; i < 3; i++)
+		{
+			delta = oldviewangles[i] - ent->client->ps.viewangles[i];
+			if (delta > 180)
+				delta -= 360;
+			if (delta < -180)
+				delta += 360;
+			if (delta > 45)
+				delta = 45;
+			if (delta < -45)
+				delta = -45;
+			if (i == YAW)
+				ent->client->ps.gunangles[ROLL] += (ent->client->pers.hand == 1 ? 0.15 : -0.15) * delta;
+			else
+				ent->client->ps.gunangles[i] += 0.2 * delta;
+		}
 	}
 
-	ent->client->ps.gunangles[PITCH] = xyspeed * bobfracsin * 0.005;
-
-// Ridah, causes problems with flamethrower alignment
-/*
-	// gun angles from delta movement
-	for (i=0 ; i<3 ; i++)
-	{
-		delta = ent->client->oldviewangles[i] - ent->client->ps.viewangles[i];
-		if (delta > 180)
-			delta -= 360;
-		if (delta < -180)
-			delta += 360;
-		if (delta > 45)
-			delta = 45;
-		if (delta < -45)
-			delta = -45;
-		if (i == YAW)
-			ent->client->ps.gunangles[ROLL] += 0.1*delta;
-		ent->client->ps.gunangles[i] += 0.2 * delta;
-	}
-*/
 
 	// gun height
 	VectorClear (ent->client->ps.gunoffset);
@@ -1165,17 +1177,24 @@ void G_SetClientFrame (edict_t *ent)
 
 	// MH: get melee animations working (hacky)
 	if ((client->buttons & BUTTON_ATTACK) && client->pers.weapon && !client->pers.weapon->ammo
-		&& (!strcmp(client->pers.weapon->classname,"weapon_blackjack") || !strcmp(client->pers.weapon->classname, "weapon_crowbar")))
-		PlayerNoise(ent, ent->s.origin, PNOISE_WEAPON);
-
-	if (client->pers.weapon && (ent->noise_time > (level.time + 1.5)))
+		&& (!strcmp(client->pers.weapon->classname, "weapon_blackjack") || !strcmp(client->pers.weapon->classname, "weapon_crowbar")))
 	{
-		if (strstr(client->pers.weapon->classname, "pistol"))
-			weapontype = WEAPON_PISTOL;
+		PlayerNoise(ent, ent->s.origin, PNOISE_WEAPON);
+	}
+
+	if (1) //client->pers.weapon && (ent->noise_time > (level.time + 1.5)))
+	{
+		if (strstr(client->pers.weapon->classname, "pistol") 
+#if 1 //add crash gun
+			|| strstr(client->pers.weapon->classname, "desert")
+			|| strstr(client->pers.weapon->classname, "bomb") //hypov8 player model stand as pistol. strstr???
+#endif
+			)
+			weapontype = WEAPON_PISTOL; // 1 handed
 		else if (!client->pers.weapon->ammo)
 			weapontype = WEAPON_MELEE;
 		else
-			weapontype = WEAPON_GENERIC;
+			weapontype = WEAPON_GENERIC; // 2 handed
 	}
 	else
 	{
@@ -1649,7 +1668,7 @@ newanim:
 		}
 	}
 	else
-	{	// standing
+	{	// standing still
 
 		if (duck)
 		{
@@ -1714,6 +1733,22 @@ void ClientEndServerFrame (edict_t *ent)
 	if (ent->client->chase_target)
 		UpdateChaseCam(ent);
 
+#if 1 //hypo add mm chase
+	if (kpded2)
+	{
+		// if eyecam is enabled, set who's eyes we're looking through
+		if (ent->client->chase_target && ent->client->chasemode == CHASE_EYECAM && !ent->client->chase_target->deadflag)
+			ent->client->pov = ent->client->chase_target - g_edicts - 1;
+		else
+			ent->client->pov = -1;
+
+		// set team info to be shown in server browsers
+		ent->client->team = ent->client->pers.team;
+
+	}
+#endif
+
+
 	//
 	// If the origin or velocity have changed since ClientThink(),
 	// update the pmove values.  This will happen when the client
@@ -1739,8 +1774,19 @@ void ClientEndServerFrame (edict_t *ent)
 		current_client->ps.fov = 90;
 		G_SetStats (ent);
 		goto updatescore; // MH: update scoreboard
-		return;
 	}
+
+#if 1 //hypo add mm chase
+	if (ent->client->chase_target)
+	{
+		if (ent->client->chasemode == CHASE_EYECAM)
+		{
+			G_SetStats (ent);
+			goto updatescore;
+		}
+		ent->client->ps.fov = 90;
+	}
+#endif
 
 	// RAFAEL
 	// JOSEPH 25-FEB-99
@@ -1863,7 +1909,7 @@ else
 
 	// determine the gun offsets
 // Ridah, Hovercars, no gun offsets
-if (ent->flags & (FL_HOVERCAR | FL_HOVERCAR_GROUND | FL_BIKE))
+if (!(ent->flags & (FL_HOVERCAR | FL_HOVERCAR_GROUND | FL_BIKE)))// ! missing since SDK
 // done.
 	SV_CalcGunOffset (ent);
 
@@ -1904,7 +1950,7 @@ if (ent->flags & (FL_HOVERCAR | FL_HOVERCAR_GROUND | FL_BIKE))
 	G_SetClientFrame (ent);
 
 	VectorCopy (ent->velocity, ent->client->oldvelocity);
-	VectorCopy (ent->client->ps.viewangles, ent->client->oldviewangles);
+	VectorCopy (ent->client->ps.viewangles, ent->client->oldviewangles[level.framenum & 7]);
 
 	// clear weapon kicks
 	VectorClear (ent->client->kick_origin);
@@ -1949,8 +1995,17 @@ updatescore:
 		if (!kpded2)
 			return; // skip other messages to reduce chances of overflow
 	}
-	else if (!ent->playing_ingame && ent->client->resp.exhud[0])
-		SetExtendedHUD(ent, "", true);
+	else if (!ent->playing_ingame)
+	{
+		//radar in chase mode
+		if (ent->client->chase_target && ent->client->chase_target->client->resp.exhud[0]
+			&& ent->client->pers.team == ent->client->chase_target->client->pers.team )
+		{
+			SetExtendedHUD(ent, ent->client->chase_target->client->resp.exhud, true);
+		}
+		else if (ent->client->resp.exhud[0])
+			SetExtendedHUD(ent, "", true);
+	}
 
 	// if the scoreboard is up, update it
 	if ((!ent->client->resp.scoreboard_frame || level.framenum >= ent->client->resp.scoreboard_frame) // MH: use scoreboard_frame to control updates

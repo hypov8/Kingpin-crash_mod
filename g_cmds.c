@@ -249,8 +249,12 @@ void Cmd_Join_f (edict_t *self, char *teamcmd)
 					}
 					else if (level.modeset == MATCH)
 					{
-						gi.centerprintf(self,"10 Seconds Have Passed Since\nRound Start. You Are Set To\nPlay On %s Next Round!", team_names[i]); // MH: reduced to 10s, removed newline
-						ChaseNext(self); // MH: chase a teammate in the meantime
+						gi.centerprintf(self,
+							"10 Seconds Have Passed Since\n"
+							"Round Start. You Are Set To\n"
+							"Play On %s Next Round!", 
+							team_names[i]); // MH: reduced to 10s, removed newline
+						ChaseNext(self, 0); // MH: chase a teammate in the meantime
 					}
 
 				}
@@ -1618,7 +1622,7 @@ void SelectNextItem (edict_t *ent, int itflags)
 
 	if (cl->chase_target)
 	{
-		ChaseNext(ent);
+		ChaseNext(ent, 0);
 		return;
 	} else
 		Cmd_Help_f (ent, 1);
@@ -1709,8 +1713,8 @@ Cmd_Give_f
 Give items to a client
 ==================
 */
-// snap - not needed
-/*
+#ifdef HYPODEBUG
+
 void Cmd_Give_f (edict_t *ent)
 {
 	char		*name;
@@ -1990,7 +1994,7 @@ void Cmd_Noclip_f (edict_t *ent)
 
 	gi.cprintf (ent, PRINT_HIGH, msg);
 }
-*/
+#endif
 
 /*
 ==================
@@ -2002,7 +2006,7 @@ Use an inventory item
 extern qboolean hasWeapAndAmmo ( gclient_t *client, gitem_t *weapon, gitem_t *ammo );
 void Cmd_Use_f (edict_t *ent)
 {
-	gitem_t		*it;
+	gitem_t		*it, *it1, *it2;
 	char		*s;	
 	int			index;
 //	int			i;
@@ -2060,8 +2064,10 @@ void Cmd_Use_f (edict_t *ent)
 
 	}
 
-	if (ent->client->pers.spectator == SPECTATING) {
-		if (!teamplay->value) Cmd_Join_f( ent, "" );
+	if (ent->client->pers.spectator == SPECTATING)
+	{
+		if (!teamplay->value) 
+			Cmd_Join_f( ent, "" );
 		return;
 	}
 
@@ -2116,14 +2122,16 @@ void Cmd_Use_f (edict_t *ent)
 
 	// snap, auto switch between mp5 and uzi, if they have it
 	if (!strcmp(s, "automatic")){
-		if(ent->client->pers.weapon == FindItem("uzi") && hasWeapAndAmmo(ent->client, FindItem("mp5"), FindItem("mp5Ammo")))
-			it = FindItem("mp5");
-		else if(ent->client->pers.weapon == FindItem("mp5") && hasWeapAndAmmo(ent->client, FindItem("uzi"), FindItem("uziAmmo")))
-			it = FindItem("uzi");
-		else if(hasWeapAndAmmo(ent->client, FindItem("mp5"), FindItem("mp5Ammo")))
-			it = FindItem("mp5");
-		else if(hasWeapAndAmmo(ent->client, FindItem("uzi"), FindItem("uziAmmo")))
-			it = FindItem("uzi");
+		it1 = FindItem("uzi"); //"uziAmmo"
+		it2 = FindItem("mp5");  //"mp5Ammo"
+		if(ent->client->pers.weapon == it1 && hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(ent->client->pers.weapon == it2 && hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
+		else if(hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
 		else{
 			gi.cprintf (ent, PRINT_HIGH, "no ammo / weapon\n", s);
 			return;
@@ -2131,14 +2139,16 @@ void Cmd_Use_f (edict_t *ent)
 	}
 	// snap - same with awsm/msg90
 	else if (!strcmp(s, "sniper")){
-		if(ent->client->pers.weapon == FindItem("awsm") && hasWeapAndAmmo(ent->client, FindItem("msg90"), FindItem("msg90Ammo")))
-			it = FindItem("msg90");
-		else if(ent->client->pers.weapon == FindItem("msg90") && hasWeapAndAmmo(ent->client, FindItem("awsm"), FindItem("awsmAmmo")))
-			it = FindItem("awsm");
-		else if(hasWeapAndAmmo(ent->client, FindItem("msg90"), FindItem("msg90Ammo")))
-			it = FindItem("msg90");
-		else if(hasWeapAndAmmo(ent->client, FindItem("awsm"), FindItem("awsmAmmo")))
-			it = FindItem("awsm");
+		it1 = FindItem("awsm"); //"awsmAmmo"
+		it2 = FindItem("msg90");  //"msg90Ammo"
+		if(ent->client->pers.weapon == it1 && hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(ent->client->pers.weapon == it2 && hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
+		else if(hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
 		else{
 			gi.cprintf (ent, PRINT_HIGH, "no ammo / weapon\n", s);
 			return;
@@ -2146,14 +2156,16 @@ void Cmd_Use_f (edict_t *ent)
 	}
 	// rifles...
 	else if (!strcmp(s, "rifle")){
-		if(ent->client->pers.weapon == FindItem("dragunov") && hasWeapAndAmmo(ent->client, FindItem("m4a1"), FindItem("m4a1Ammo")))
-			it = FindItem("m4a1");
-		else if(ent->client->pers.weapon == FindItem("m4a1") && hasWeapAndAmmo(ent->client, FindItem("dragunov"), FindItem("dragAmmo")))
-			it = FindItem("dragunov");
-		else if(hasWeapAndAmmo(ent->client, FindItem("m4a1"), FindItem("m4a1Ammo")))
-			it = FindItem("m4a1");
-		else if(hasWeapAndAmmo(ent->client, FindItem("dragunov"), FindItem("dragAmmo")))
-			it = FindItem("dragunov");
+		it1 = FindItem("dragunov"); //"dragAmmo"
+		it2 = FindItem("m4a1");  //"m4a1Ammo"
+		if(ent->client->pers.weapon == it1 && hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(ent->client->pers.weapon == it2 && hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
+		else if(hasWeapAndAmmo(ent->client, it2, FindItem(it2->ammo)))
+			it = it2;
+		else if(hasWeapAndAmmo(ent->client, it1, FindItem(it1->ammo)))
+			it = it1;
 		else{
 			gi.cprintf (ent, PRINT_HIGH, "no ammo / weapon\n", s);
 			return;
@@ -2161,14 +2173,16 @@ void Cmd_Use_f (edict_t *ent)
 	}
 	// molotov/hand grenade
 	else if (!strcmp(s, "projectile")){
-		if(ent->client->pers.weapon == FindItem("molotov") && ent->client->pers.inventory[ITEM_INDEX(FindItem("grenade"))])
-			it = FindItem("grenade");
-		else if(ent->client->pers.weapon == FindItem("grenade") && ent->client->pers.inventory[ITEM_INDEX(FindItem("molotov"))])
-			it = FindItem("molotov");
-		else if(ent->client->pers.inventory[ITEM_INDEX(FindItem("grenade"))])
-			it = FindItem("grenade");
-		else if(ent->client->pers.inventory[ITEM_INDEX(FindItem("molotov"))])
-			it = FindItem("molotov");
+		it1 = FindItem("molotov");
+		it2 = FindItem("grenade");
+		if(ent->client->pers.weapon == it1 && ent->client->pers.inventory[ITEM_INDEX(it2)])
+			it = it2;
+		else if(ent->client->pers.weapon == it2 && ent->client->pers.inventory[ITEM_INDEX(it1)])
+			it = it1;
+		else if(ent->client->pers.inventory[ITEM_INDEX(it2)])
+			it = it2;
+		else if(ent->client->pers.inventory[ITEM_INDEX(it1)])
+			it = it1;
 		else{
 			gi.cprintf (ent, PRINT_HIGH, "no ammo / weapon\n", s);
 			return;
@@ -2463,21 +2477,24 @@ void Cmd_Activate_f (edict_t *ent)
 	edict_t		*trav, *best;
 	float		best_dist=9999, this_dist;
 
-	if (ent->movetype == MOVETYPE_NOCLIP) {
+	if (ent->movetype == MOVETYPE_NOCLIP) 
+	{
 		if (ent->client->pers.spectator == SPECTATING)
 		{
 			if (maxclients->value > 1)
 			{
-				if (!ent->client->chase_target){
-					ent->client->chasemode = LOCKED_CHASE;  // snap
+				if (!ent->client->chase_target)
+				{
+					ent->client->chasemode = CHASE_INIT;  // snap
 					ent->client->chase_check = level.framenum;
-					ChaseNext(ent);
+					ChaseNext(ent, 0);
 				}
 				else if (!ent->client->pers.team) // MH: only disable it if not on a team, so they can't spec other team
 				{
-					ent->client->chase_target = NULL;
-					ent->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
-					ent->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update
+					//ent->client->chase_target = NULL;
+					//ent->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
+					//ent->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update
+					ChaseStop(ent);
 				}
 			}
 		}
@@ -2940,7 +2957,11 @@ void Cmd_Reload_f (edict_t *ent)
 	if (ent->client->weaponstate == WEAPON_RELOADING)
 		return;
 
-	if (ent->client->weaponstate != WEAPON_READY)
+	if (ent->client->weaponstate != WEAPON_READY 
+#if 1 //hypov8
+		&& ent->client->weaponstate != WEAPON_FIRING
+#endif
+		)
 		return;
 
 	// MH: don't reload if there is no more ammo
@@ -3267,8 +3288,8 @@ void Cmd_Players_f (edict_t *ent)
 
 	count = 0;
 
-	// MH: include client version
-	gi.cprintf(ent, PRINT_HIGH, "num score ping name            version country\n"
+// MH: include client version
+		gi.cprintf(ent, PRINT_HIGH, "num score ping name            version country\n"
 		"--- ----- ---- --------------- ------- ---------------------\n");
 	for (a=1; a<=maxclients->value; a++)
 	{
@@ -3727,7 +3748,7 @@ void Cmd_Yes_f (edict_t *ent)
 			switch (level.voteset) // Papa - if you wanted to add different types of votes, you could do it here
 			{
 				case VOTE_ON_ADMIN:
-					for_each_player (dude,i)
+					for_each_player(dude,i)
 					{
 						if (dude->client->resp.vote == CALLED_VOTE)
 						{
@@ -4489,16 +4510,17 @@ void ClientCommand (edict_t *ent)
 		Cmd_Drop_f (ent);
 
 
-
+#ifdef HYPODEBUG
 	// snap, disabled these commands, not needed. just possible cheat exploits
-/*	else if (Q_stricmp (cmd, "give") == 0)
+	else if (Q_stricmp (cmd, "give") == 0)
 		Cmd_Give_f (ent);
 	else if (Q_stricmp (cmd, "immortal") == 0)
 		Cmd_God_f (ent);
 	else if (Q_stricmp (cmd, "notarget") == 0)
 		Cmd_Notarget_f (ent);
 	else if (Q_stricmp (cmd, "noclip") == 0)
-		Cmd_Noclip_f (ent);*/
+		Cmd_Noclip_f (ent);
+#endif
 
 	else if (Q_stricmp (cmd, "inven") == 0)
 		Cmd_Inven_f (ent);

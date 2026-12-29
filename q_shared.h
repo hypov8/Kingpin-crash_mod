@@ -376,24 +376,24 @@ COLLISION DETECTION
 
 #define	CONTENTS_AREAPORTAL		0x8000
 
-#define	CONTENTS_PLAYERCLIP		0x10000
-#define	CONTENTS_MONSTERCLIP	0x20000
+#define	CONTENTS_PLAYERCLIP		0x10000 
+#define	CONTENTS_MONSTERCLIP	0x20000 
 
 // currents can be added to any other contents, and may be mixed
-#define	CONTENTS_CURRENT_0		0x40000
-#define	CONTENTS_CURRENT_90		0x80000
-#define	CONTENTS_CURRENT_180	0x100000
-#define	CONTENTS_CURRENT_270	0x200000
-#define	CONTENTS_CURRENT_UP		0x400000
-#define	CONTENTS_CURRENT_DOWN	0x800000
+#define	CONTENTS_CURRENT_0		0x40000 
+#define	CONTENTS_CURRENT_90		0x80000 
+#define	CONTENTS_CURRENT_180	0x100000 
+#define	CONTENTS_CURRENT_270	0x200000 
+#define	CONTENTS_CURRENT_UP		0x400000 
+#define	CONTENTS_CURRENT_DOWN	0x800000 
 
-#define	CONTENTS_ORIGIN			0x1000000	// removed before bsping an entity
+#define	CONTENTS_ORIGIN			0x1000000 	// removed before bsping an entity
 
-#define	CONTENTS_MONSTER		0x2000000	// should never be on a brush, only in game
-#define	CONTENTS_DEADMONSTER	0x4000000
-#define	CONTENTS_DETAIL			0x8000000	// brushes to be added after vis leafs
-#define	CONTENTS_TRANSLUCENT	0x10000000	// auto set if any surface has trans
-#define	CONTENTS_LADDER			0x20000000
+#define	CONTENTS_MONSTER		0x2000000 	// should never be on a brush, only in game
+#define	CONTENTS_DEADMONSTER	0x4000000 
+#define	CONTENTS_DETAIL			0x8000000 	// brushes to be added after vis leafs
+#define	CONTENTS_TRANSLUCENT	0x10000000 	// auto set if any surface has trans
+#define	CONTENTS_LADDER			0x20000000 
 
 
 #define	SURF_LIGHT		0x1		// value will hold the light strength
@@ -424,11 +424,9 @@ COLLISION DETECTION
 #define SURF_TILE		0x4000000
 #define SURF_WOOD		0x8000000
 // END JOSEPH
-
 // Ridah
 #define SURF_REFLECT_FAKE	0x10000000		// Ridah, uses fast (fake) reflections
 #define SURF_REFLECT_LIGHT	0x20000000		// Ridah, only reflects SURF_LIGHT surfaces
-
 // content masks
 #define	MASK_ALL				(-1)
 #define	MASK_SOLID				(CONTENTS_SOLID|CONTENTS_WINDOW)
@@ -691,11 +689,9 @@ typedef struct
 #define RF2_8					8
 #define RF2_16					16
 // END JOSEPH
-
 #define RF2_ONLY_PARENTAL_LOCKED			32		// Ridah, this entity is visible only to clients who have the parental lock ENABLED (ie. if a player is gibbed, the body remains in the game, but is only visible to client's who can't see the gibs, since they are parental locked)
 #define RF2_SCALE50			64		// .5
 #define	RF2_SCALE25			128		// .25
-
 #define RF2_MONEYBAG		256		// used for Teamplay, shows a moneybag on the player's back, automatically animated
 #define	RF2_SURF_ALPHA		512
 #define	RF2_DIR_LIGHTS		1024	// Uses new directional lighting code

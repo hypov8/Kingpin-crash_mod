@@ -1350,7 +1350,7 @@ static void explode_bomb_find_TriggerBomb(edict_t *bomb)
 }
 
 //new
-void explode_bomb (edict_t *self, edict_t *inflictor, edict_t *attacker)
+static void explode_bomb (edict_t *self, edict_t *inflictor, edict_t *attacker)
 {
 	vec3_t	origin;
 	vec3_t	chunkorigin;
@@ -1395,7 +1395,6 @@ void explode_bomb (edict_t *self, edict_t *inflictor, edict_t *attacker)
 	G_UseTargets (self, attacker);
 
 	BecomeExplosion1 (self);
-
 }
 
 // new
@@ -1510,7 +1509,8 @@ static void drop_make_touchable (edict_t *ent)
 	ent->nav_data.flags |= ND_STATIC;
 	// END:		Xatrix/Ridah/Navigator/17-mar-1998
 
-	if(deathmatch->value){
+	if(deathmatch->value)
+	{
 		if (!(strcmp (ent->classname, "weapon_bomb"))){
 			ent->nextthink = level.time + FRAMETIME;
 			ent->think = wait_for_Bomb;
@@ -1598,7 +1598,7 @@ edict_t *Drop_Item (edict_t *ent, gitem_t *item)
 	if(item->ammo){
 		clip_index = QweryClipIndex(item);
 		ammo_index = ITEM_INDEX(FindItem(item->ammo));
-		item->droppedammo = ent->client->pers.inventory[ammo_index] + ent->client->pers.weapon_clip[clip_index];
+		dropped->droppedammo = ent->client->pers.inventory[ammo_index] + ent->client->pers.weapon_clip[clip_index];
 		ent->client->pers.inventory[ammo_index] = 0;
 		ent->client->pers.weapon_clip[clip_index] = 0;
 		//gi.bprintf (PRINT_HIGH, "droppped ammo: %d\n", item->droppedammo);
@@ -2686,46 +2686,6 @@ model="models/weapons/g_shotgun/tris.md2"
 	},
 
 	{
-		"weapon_awp", 
-		Pickup_Weapon,
-		Use_Weapon2,
-		Drop_Weapon,
-		Weapon_AWP,
-		"misc/w_pkup.wav",
-		"models/weapons/v_awp/tris.md2", EF_REFL,
-		"models/weapons/v_awp/v_awp.mdx",
-/* icon */		"/pics/h_awsm.tga",
-/* pickup */	"awsm",
-		0,
-		1,
-		"awsmAmmo",
-		IT_WEAPON|IT_STAY_COOP,
-		NULL,
-		0,
-/* precache */ "weapons/rocket_launcher/rl_fire.wav"  // snap, this is the fire sound for the awsm
-	},
-
-	{
-		"weapon_msg90", 
-		Pickup_Weapon,
-		Use_Weapon2,
-		Drop_Weapon,
-		Weapon_MSG90,
-		"misc/w_pkup.wav",
-		"models/weapons/w_msg90/tris.md2", EF_REFL,
-		"models/weapons/v_msg90/msg90.mdx",
-/* icon */		"/pics/h_msg90.tga",
-/* pickup */	"msg90",
-		0,
-		1,
-		"msg90Ammo",
-		IT_WEAPON|IT_STAY_COOP,
-		NULL,
-		0,
-/* precache */ "weapons/machinegun/machgf1b.wav weapons/machinegun/machgf2b.wav weapons/machinegun/machgf3b.wav weapons/machinegun/machgf4b.wav weapons/machinegun/machgf5b.wav"  // snap, this is the fire sound for the msg90
-	},
-
-	{
 		"weapon_m4a1", 
 		Pickup_Weapon,
 		Use_Weapon2,
@@ -2765,6 +2725,48 @@ model="models/weapons/g_shotgun/tris.md2"
 /* precache */ "weapons/hmg/hmg.wav"  // snap, this is the fire sound for the drag
 	},
 
+	//hypov8 fix wep next order SMG>AR>RIFLE. add grenade b4 this?
+	{
+		"weapon_awp", 
+		Pickup_Weapon,
+		Use_Weapon2,
+		Drop_Weapon,
+		Weapon_AWP,
+		"misc/w_pkup.wav",
+		"models/weapons/v_awp/tris.md2", EF_REFL,
+		"models/weapons/v_awp/v_awp.mdx",
+/* icon */		"/pics/h_awsm.tga",
+/* pickup */	"awsm",
+		0,
+		1,
+		"awsmAmmo",
+		IT_WEAPON|IT_STAY_COOP,
+		NULL,
+		0,
+/* precache */ "weapons/rocket_launcher/rl_fire.wav"  // snap, this is the fire sound for the awsm
+	},
+
+	{
+		"weapon_msg90", 
+		Pickup_Weapon,
+		Use_Weapon2,
+		Drop_Weapon,
+		Weapon_MSG90,
+		"misc/w_pkup.wav",
+		"models/weapons/w_msg90/tris.md2", EF_REFL,
+		"models/weapons/v_msg90/msg90.mdx",
+/* icon */		"/pics/h_msg90.tga",
+/* pickup */	"msg90",
+		0,
+		1,
+		"msg90Ammo",
+		IT_WEAPON|IT_STAY_COOP,
+		NULL,
+		0,
+/* precache */ "weapons/machinegun/machgf1b.wav weapons/machinegun/machgf2b.wav weapons/machinegun/machgf3b.wav weapons/machinegun/machgf4b.wav weapons/machinegun/machgf5b.wav"  // snap, this is the fire sound for the msg90
+	},
+
+
 	{
 		"weapon_molotov", 
 		Pickup_Weapon,
@@ -2773,7 +2775,11 @@ model="models/weapons/g_shotgun/tris.md2"
 		Weapon_molotov,
 		"misc/w_pkup.wav",
 		"models/weapons/v_molotov/tris.md2", EF_REFL,
+#ifdef CRASH_VANILLA_WEPS
 		"models/weapons/v_molotov/molotov.mdx",
+#else
+		"models/weapons/v_molotov/v_molotov.mdx",
+#endif
 /* icon */		"/pics/h_molotov.tga",
 /* pickup */	"molotov",
 		0,

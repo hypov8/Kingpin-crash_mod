@@ -31,7 +31,7 @@ void ScoreboardFooter(char *string, edict_t *ent)
 		{
 			if (ent->client->pers.team)
 			{
-				if(ent->client->chasemode == FREE_CHASE)
+				if(ent->client->chasemode == CHASE_FREE)
 					sprintf(entry, "xm -160 yb -64 dmstr 773 \"chasing %s in freelook mode\" xm -145 yb -40 dmstr 552 \"[ and ] cycles, JUMP changes mode\" ",
 						ent->client->chase_target->client->pers.netname);
 				else
@@ -40,7 +40,7 @@ void ScoreboardFooter(char *string, edict_t *ent)
 			}
 			else
 			{
-				if(ent->client->chasemode == FREE_CHASE)
+				if(ent->client->chasemode == CHASE_FREE)
 					sprintf(entry, "xm -160 yb -64 dmstr 773 \"chasing %s in freelook mode\" xm -225 yb -40 dmstr 552 \"[ and ] cycles, JUMP changes mode, ACTIVATE quits\" ",
 						ent->client->chase_target->client->pers.netname);
 				else
@@ -56,6 +56,7 @@ void ScoreboardFooter(char *string, edict_t *ent)
 		else
 			strcpy(entry, "xm -230 yb -40 dmstr 552 \"hit your scoreboard key (f1) for the vote menu\" ");
 	}
+
 	if (entry[0])
 	{
 		j = strlen(entry);
@@ -332,65 +333,38 @@ void GameMSGScoreboardMessage2  (edict_t *ent)
 	char	string[1400];
 	int		stringlength;
 	int		i, j;
-	int		yofs=100;
-	char	*selectheader[] =
+	int		yofs=100 + (int)(-60.0 + -3.5*14); //woot!
+	char	*selectheader[][2] =
 		{
-			"Bomb Defused! " TEAM_NAME_1 " win this round!",
-			"VIP Escaped! " TEAM_NAME_1 " win this round!",
-			"VIP Left The Game! This round is a tie!",
-			"Target Bombed! " TEAM_NAME_2 " win this round!",
-			"VIP Was Killed! " TEAM_NAME_2 " win this round!",
-			"VIP Did Not Escape! " TEAM_NAME_2 " win this round!",
-			"Target Not Bombed! " TEAM_NAME_1 " win this round!",
-			TEAM_NAME_1 " Eliminated! " TEAM_NAME_2 " win this round!",
-			TEAM_NAME_2 " Eliminated! " TEAM_NAME_1 " win this round!",
-			"Both Teams Are Dead! This round is a tie!",
-			NULL
+			{"Bomb Defused!",             TEAM_NAME_1 " win this round!"}, //
+			{"VIP Escaped!",              TEAM_NAME_1 " win this round!"}, //
+			{"VIP Left The Game!",        "This round is a tie!"},         //
+			{"Target Bombed!",            TEAM_NAME_2 " win this round!"}, //
+			{"VIP Was Killed!",           TEAM_NAME_2 " win this round!"}, //
+			{"VIP Did Not Escape!",       TEAM_NAME_2 " win this round!"}, //
+			{"Target Not Bombed!",        TEAM_NAME_1 " win this round!"}, //
+			{TEAM_NAME_1 " Eliminated!",  TEAM_NAME_2 " win this round!"}, //
+			{TEAM_NAME_2 " Eliminated!",  TEAM_NAME_1 " win this round!"}, //
+			{"Both Teams Are Dead!",      "This round is a tie!"},
+			{NULL,}
 		};
 
 	string[0] = 0;
 	stringlength = 0;
 
-	switch(level.roundover_type)
-	{
-		case BOMB_DEFUSED:
-			i = 0;
-			break;
-		case VIP_ESCAPED:
-			i = 1;
-			break;
-		case VIP_LEFT:
-			i = 2;
-			break;
-		case TARGET_BOMBED:
-			i = 3;
-			break;
-		case VIP_KILLED:
-			i = 4;
-			break;
-		case TIMELIMIT_HIT:
-//			gi.bprintf (PRINT_HIGH, "Timelimit hit.\n"); // MH: already done in matchend_msg
-			if(level.crash_gametype == VIP_MAP)
-				i = 5;
-			else if(level.crash_gametype == BOMB_MAP)
-				i = 6;
-			break;
-		case TEAM_1_DEAD:
-			i = 7;
-			break;
-		case TEAM_2_DEAD:
-			i = 8;
-			break;
-		case BOTH_TEAMS_DEAD:
-			i = 9;
-			break;
-		default:
-			return;
-	}
+	if (level.roundover_type < 0 || level.roundover_type >= ROUND_COUNT)
+		return;
 
 	Com_sprintf (entry, sizeof(entry),
+		"xm %i yv %i dmstr 985 \"%s\" "
 		"xm %i yv %i dmstr 999 \"%s\" ",
-		-5*strlen(selectheader[i]), yofs + (int)(-60.0+-3.5*14), selectheader[i] );
+		-5*strlen(selectheader[level.roundover_type][0]),
+		yofs , selectheader[level.roundover_type][0],
+		//new line
+		-5*strlen(selectheader[level.roundover_type][1]),
+		yofs + 20 , selectheader[level.roundover_type][1]		
+	);
+
 
 	j = strlen(entry);
 	strcpy (string + stringlength, entry);
@@ -1841,15 +1815,23 @@ void G_SetStats (edict_t *ent)
 //	}
 
 	// MH: show map timer in HUD
-	if (level.map_startframe)
+	if (level.modeset >= ENDGAME) //hypov8 add: fix bug with time change at vote
 	{
-		if (level.framenum > (level.map_startframe + (((int)map_timelimit->value  * 600) - 605)))  
-			ent->client->ps.stats[STAT_TIMER] = ((((int)map_timelimit->value * 600) + level.map_startframe - level.framenum ) / 10);
-		else
-			ent->client->ps.stats[STAT_TIMER] = ((((int)map_timelimit->value * 600) + level.map_startframe - level.framenum ) / 600);
+		int diff = (int)(LEVELEND_TIMEOUT - (level.time - level.intermissiontime));
+		ent->client->ps.stats[STAT_TIMER] = diff;
 	}
-	else 
-		ent->client->ps.stats[STAT_TIMER] = (int)map_timelimit->value;
+	else
+	{
+		if (level.map_startframe)
+		{
+			if (level.framenum > (level.map_startframe + (((int)map_timelimit->value * 600) - 605)))
+				ent->client->ps.stats[STAT_TIMER] = ((((int)map_timelimit->value * 600) + level.map_startframe - level.framenum) / 10);
+			else
+				ent->client->ps.stats[STAT_TIMER] = ((((int)map_timelimit->value * 600) + level.map_startframe - level.framenum) / 600);
+		}
+		else
+			ent->client->ps.stats[STAT_TIMER] = (int)map_timelimit->value;
+	}
 
 	if (ent->client->ps.stats[STAT_TIMER] < 0)
 		ent->client->ps.stats[STAT_TIMER] = 0;
@@ -2531,14 +2513,13 @@ void MoveClientToPawnoMatic (edict_t *ent)
 // MH:
 void UpdateRadarHUD (edict_t *ent)
 {
-	edict_t		*e;
-	int         k;
+	edict_t *e, *clusters[16] = {NULL};
+	int     i, j, k,l, count = 0;
 	char	entry[1024];
 	char	string[1400];
 	int		stringlength;
-	int		j;
-	vec3_t	v, v2 = { 9999 };
-	float	len;
+	vec3_t	v, v2 = {9999}; // , clusters[16][2];
+	float	len, dist;
 	int		maxlen = (CS_SERVER_VERSION - level.cs_statusbarex) * MAX_QPATH;
 	int		players[2] = { 0 }; // MH: count players on each team
 
@@ -2558,16 +2539,54 @@ void UpdateRadarHUD (edict_t *ent)
 	e = NULL;
 	while (e = G_Find(e, FOFS(classname), level.crash_gametype == BOMB_MAP ? "trigger_bomb" : "trigger_vip"))
 	{
-		VectorSet(v, (e->mins[0] + e->maxs[0]) / 2, (e->mins[1] + e->maxs[1]) / 2, 0);
-		if (v2[0] != 9999 && VectorDistance(v, v2) < 500) // some maps have a cluster of trigger_bomb
+		clusters[count++] = e;
+		if (count >= 16)
+			break;
+	}
+
+	//find close bbox. combine min/max
+	for (i = 0; i < count; i++)
+	{
+		vec3_t bboxXYZ[2];
+		e = clusters[i];
+
+		if (e == NULL)//used
 			continue;
-		VectorCopy(v, v2);
+
+		VectorCopy(e->mins, bboxXYZ[0]);
+		VectorCopy(e->maxs, bboxXYZ[1]);
+		VectorSet(v, (bboxXYZ[0][0] + bboxXYZ[1][0]) / 2, (bboxXYZ[0][1] + bboxXYZ[1][1]) / 2, 0);
+
+		// some maps have a cluster of trigger_bomb
+		for (j = i + 1; j < count; j++)
+		{
+			if (clusters[j] == NULL)
+				continue;
+
+			VectorSet(v2, (clusters[j]->mins[0] + clusters[j]->maxs[0]) / 2, (clusters[j]->mins[1] + clusters[j]->maxs[1]) / 2, 0);	
+			dist = VectorDistance(v, v2);
+			if (dist < 500)
+			{
+				for (k = 0; k < 2; k++)
+				{
+					if (bboxXYZ[0][k] > clusters[j]->mins[k])
+						bboxXYZ[0][k] = clusters[j]->mins[k];
+					if (bboxXYZ[1][k] < clusters[j]->maxs[k])
+						bboxXYZ[1][k] = clusters[j]->maxs[k];
+				}
+				clusters[j] = NULL; //consumed
+			}
+		}
+		clusters[i] = NULL; //consumed.
+
+		VectorSet(v, (bboxXYZ[0][0] + bboxXYZ[1][0]) / 2, (bboxXYZ[0][1] + bboxXYZ[1][1]) / 2, 0);
 		VectorSubtract (ent->s.origin, v, v);
 		v[2] = 0;
 		len = VectorLength (v);
 		if (len > SCANNER_RANGE)
 			VectorScale(v, SCANNER_RANGE * 1.1 / len, v); // show direction off radar if out of range
 
+		//draw point on radar
 		{
 			int		sx, sy;
 			vec3_t	dp;
@@ -2580,19 +2599,29 @@ void UpdateRadarHUD (edict_t *ent)
 			sx = 68 + dp[1] + 0.5;
 			sy = 50 + 68 + dp[0] + 0.5;
 
-			Com_sprintf (entry, sizeof(entry),
-				"xl %i yt %i picn %s ",
-				sx, sy, PIC_DOT2_TAG );
+			if (ent->at_target_frame_standing >= level.framenum)
+			{
+				Com_sprintf(entry, sizeof(entry),
+					"xl %i yt %i picn %s "
+					"xl 61 yt 110 dmstr 950 X ", //draw X, when at bomb
+					sx, sy, PIC_DOT2_TAG);
+			}
+			else
+			{
+				Com_sprintf(entry, sizeof(entry),
+					"xl %i yt %i picn %s ",
+					sx, sy, PIC_DOT2_TAG);
+			}
 
 			j = strlen(entry);
 			strcpy (string + stringlength, entry);
 			stringlength += j;
 		}
-		if (++k == 2)
-			break;
+		//if (++k == 2) //only 2 bomb sites?
+		//	break;
 	}
 
-	for_each_player (e,k)
+	for_each_player(e,k)
 	{
 		if (e->playing_ingame)
 			players[e->client->pers.team != ent->client->pers.team]++; // MH: count players

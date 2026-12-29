@@ -1271,7 +1271,8 @@ void bomb_trigger (edict_t *ent)
 
 	// snap, the bomber is in the target zone and crouching, set the frame number this happened
 	if (ent->activator->client->ps.pmove.pm_flags & PMF_DUCKED)
-		ent->activator->at_target_frame = level.framenum;
+		ent->activator->at_target_frame_crouching = level.framenum;
+	ent->activator->at_target_frame_standing = level.framenum+1; //hypov8 radar update
 
 	if (ent->wait > 0)	
 	{
@@ -1287,14 +1288,14 @@ void bomb_trigger (edict_t *ent)
 	}
 }
 
-void Use_bomb (edict_t *ent, edict_t *other, edict_t *activator)
+void trigger_bomb_use (edict_t *ent, edict_t *other, edict_t *activator)
 {
 	ent->activator = activator;
 	bomb_trigger (ent);
 
 }
 
-void Touch_bomb (edict_t *self, edict_t *other, cplane_t *plane, csurface_t *surf)
+void trigger_bomb_touch (edict_t *self, edict_t *other, cplane_t *plane, csurface_t *surf)
 {
 	if(other->client){
 		if(self->spawnflags & 2)
@@ -1319,13 +1320,13 @@ void Touch_bomb (edict_t *self, edict_t *other, cplane_t *plane, csurface_t *sur
 	}
 
 	self->activator = other;
-    bomb_trigger (self);
+	bomb_trigger (self);
 }
 
-void bomb_enable (edict_t *self, edict_t *other, edict_t *activator)
+void trigger_bomb_enable (edict_t *self, edict_t *other, edict_t *activator)
 {
 	self->solid = SOLID_TRIGGER;
-	self->use = Use_bomb;
+	self->use = trigger_bomb_use;
 	gi.linkentity (self);
 }
 
@@ -1336,19 +1337,19 @@ void SP_trigger_bomb (edict_t *ent)
 
 	if (!ent->wait)
 		ent->wait = 0.2;
-	ent->touch = Touch_bomb;
+	ent->touch = trigger_bomb_touch;
 	ent->movetype = MOVETYPE_NONE;
 	ent->svflags |= SVF_NOCLIENT;
 
 	if (ent->spawnflags & 4)
 	{
 		ent->solid = SOLID_NOT;
-		ent->use = bomb_enable;
+		ent->use = trigger_bomb_enable;
 	}
 	else
 	{
 		ent->solid = SOLID_TRIGGER;
-		ent->use = Use_bomb;
+		ent->use = trigger_bomb_use;
 	}
 
 	if (!VectorCompare(ent->s.angles, vec3_origin))
@@ -1356,8 +1357,4 @@ void SP_trigger_bomb (edict_t *ent)
 
 	gi.setmodel (ent, ent->model);
 	gi.linkentity (ent);
-
-	
-
-
 }

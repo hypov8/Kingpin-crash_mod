@@ -450,7 +450,8 @@ void InitGame (void)
 
 
 
-	teamplay		= gi.cvar("teamplay", "4", CVAR_LATCH|CVAR_SERVERINFO);
+	teamplay = gi.cvar("teamplay", "4", CVAR_LATCH|CVAR_SERVERINFO);
+	gi.cvar_forceset("teamplay", "4");
 //	if (teamplay->value!=0 && teamplay->value!=1 && teamplay->value!=4)
 //		gi.cvar_set("teamplay","1");
 	//snap, crash always uses teamplay mode 4
@@ -593,7 +594,10 @@ void InitGame (void)
 
 	// MH: enable kpded2 features
 	if (kpded2)
-		gi.cvar_forceset("g_features", va("%d", GMF_WANT_ALL_DISCONNECTS | GMF_WANT_COUNTRY));
+		//add ref in gclient_s
+		gi.cvar_forceset("g_features", va("%d", GMF_WANT_ALL_DISCONNECTS | GMF_WANT_COUNTRY|
+		GMF_CLIENTPOV //hypov8 1st person
+		));
 }
 
 //=========================================================

@@ -330,6 +330,8 @@ void SP_pistol_mod_damage (edict_t *self);
 void SP_pistol_mod_rof (edict_t *self);
 void SP_pistol_mod_reload (edict_t *self);
 
+void SP_misc_model(edict_t *ent); // MH: misc model entity
+
 void SP_trigger_unlock (edict_t *self);
 
 void SP_sfx_beacon (edict_t *self);
@@ -749,11 +751,15 @@ void ED_CallSpawn (edict_t *ent)
 	}
 
 	// MH: no pickups or bagman stuff
-	if (!strncmp(ent->classname, "weapon_", 7) || !strncmp(ent->classname, "ammo_", 5) || !strncmp(ent->classname, "item_", 5) || strstr(ent->classname, "_mod_") || !strncmp(ent->classname, "dm_", 3))
+	if (!strncmp(ent->classname, "weapon_", 7) 
+		|| !strncmp(ent->classname, "ammo_", 5) 
+		|| !strncmp(ent->classname, "item_", 5) 
+		|| strstr(ent->classname, "_mod_") 
+		|| !strncmp(ent->classname, "dm_", 3))
 	{
 		// keep custom models
 		if (ent->model)
-			ent->classname = "misc_model"; //"weapon_blackjack";
+			ent->classname = "weapon_blackjack"; //"misc_model"
 		else
 		{
 			G_FreeEdict(ent);
@@ -2010,14 +2016,10 @@ void SP_worldspawn (edict_t *ent)
 	// the client knows which model to use
 	// !!!!!!!!!!!!!!!
 
-
+	gi.modelindex ("#w_pipe.mdx");				// CLIP_NONE //hypov8 moved back to index 0
 	gi.modelindex ("#w_pistol.mdx");			// CLIP_PISTOL
 	gi.modelindex ("#w_shotgun.mdx");			// CLIP_SHOTGUN
-/*	gi.modelindex ("#w_tommygun.mdx");			// CLIP_TOMMGUN
-	gi.modelindex ("#w_heavy machinegun.mdx");	// CLIP_SLUGS
-	gi.modelindex ("#w_grenade launcher.mdx");	// CLIP_GRENADES
-	gi.modelindex ("#w_bazooka.mdx");			// CLIP_ROCKETS
-*/	gi.modelindex ("#w_desert.mdx");			// CLIP_DESERT - Snap
+	gi.modelindex ("#w_desert.mdx");			// CLIP_DESERT - Snap
 	gi.modelindex ("#w_mp5.mdx");				// CLIP_MP5 - Snap
 	gi.modelindex ("#w_uzi.mdx");				// CLIP_UZI - Snap
 	gi.modelindex ("#w_awp.mdx");				// CLIP_AWP - Snap
@@ -2025,9 +2027,7 @@ void SP_worldspawn (edict_t *ent)
 	gi.modelindex ("#w_m4.mdx");				// CLIP_M4A1 - Snap
 	gi.modelindex ("#w_dragunov.mdx");			// CLIP_DRAG - Snap
 	gi.modelindex ("#w_molotov.mdx");			// CLIP_MOLOTOV - Snap
-    gi.modelindex ("#w_grenade.mdx");			// CLIP_GRENADE - Snap
-	gi.modelindex ("#w_pipe.mdx");				// CLIP_NONE
-//	gi.modelindex ("#w_flamethrower.mdx");		// CLIP_FLAMEGUN
+	gi.modelindex ("#w_grenade.mdx");			// CLIP_GRENADE - Snap
 	gi.modelindex ("#w_c4.mdx");                // CLIP_BOMB - Snap
 	gi.modelindex ("#w_deactivator.mdx");		// CLIP_DEFUSE - Snap
 

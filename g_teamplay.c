@@ -133,7 +133,9 @@ void cashspawn_think( edict_t *self )
 {
 	edict_t	*cash;
 
-	if ((num_cash_items > MAX_CASH_ITEMS) || (level.modeset == PUBLICROUNDSETUP) || (level.modeset == FINALCOUNT))//SNAP
+	if ((num_cash_items > MAX_CASH_ITEMS) 
+		|| (level.modeset == PUBLICROUNDSETUP) 
+		|| (level.modeset == FINALCOUNT))//SNAP
 	{
 		self->nextthink = level.time + self->delay;
 		return;

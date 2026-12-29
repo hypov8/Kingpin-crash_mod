@@ -336,7 +336,7 @@ void EndDMLevel (void)
 	edict_t		*ent;
 	char		*nextmap;
 
-
+	level.modeset = ENDGAME; //hypov8 add. prevent state errors
 
 	// stay on same level flag
 	if ((int)dmflags->value & DF_SAME_LEVEL)
@@ -419,6 +419,7 @@ void ExitLevel (void)
 	level.changemap = NULL;
 	level.exitintermission = 0;
 	level.intermissiontime = 0;
+	level.modeset = LEVEL_CHANGEING; //hypov8 add. 
 	ClientEndServerFrames ();
 
 // RAFAEL
@@ -495,11 +496,11 @@ void G_RunFrame (void)
 	// exit intermissions
 
 	// snap, this is new
-	if(level.intermissiontime){
-		// MH: map voting
+	if(level.intermissiontime)
+	{	// MH: map voting
 		if (level.modeset == ENDGAMEVOTE)
 			CheckEndVoteTime();
-		else if (level.time > level.intermissiontime + 20.0) // MH: raised to 20s (from 11s)
+		else if (level.time > level.intermissiontime + LEVELEND_TIMEOUT) // MH: raised to 20s (from 11s)
 			level.exitintermission = 1;
 	}
 
@@ -841,10 +842,10 @@ void G_RunFrame (void)
 // all the called functions are found in tourney.c
 
 	// snap had to add this because the server can end map midgame!
-	if(!level.intermissiontime){
-
-	switch(level.modeset)
+	if(!level.intermissiontime)
 	{
+		switch(level.modeset)
+		{
 		case PUBLICROUNDSETUP:
 			CheckIdlePublicSetup ();
 			break;
@@ -862,13 +863,22 @@ void G_RunFrame (void)
 			break;
 		default:
 			break;
+		}
 	}
-
+	else
+	{
+		//this is a bug!!!
+		int debugger = 1;
+		debugger++;
 	}
 
 	//the map's timelimit has been hit
 	// MH: check map timer has started (map_startframe) and don't end mid-round
-	if (level.modeset != MATCH && level.map_startframe && level.framenum - level.map_startframe >= (int)map_timelimit->value * 600 && !level.intermissiontime)
+	if (level.modeset != MATCH 
+		&& level.modeset < ENDGAME
+		&& level.map_startframe 
+		&& !level.intermissiontime
+		&& level.framenum - level.map_startframe >= (int)map_timelimit->value * 600)
 	{
 		gi.bprintf (PRINT_HIGH, "Map Timelimit hit!\n");
 

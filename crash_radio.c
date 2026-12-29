@@ -26,7 +26,6 @@ void RadioToggle_f(edict_t *self)
 
 		RadioSound(self, "misc/talk.wav");
 	}
-		
 }
 
 

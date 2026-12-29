@@ -190,7 +190,7 @@ void Assign_VIP()
 	int number_past_vips = 0;
 
 	// count players and past vips on team 1 and make sure things are setup properly
-	for_each_player (doot,i)
+	for_each_player(doot,i)
 	{
 		if(doot->client->pers.team == 1){
 			team_1_players++;
@@ -205,7 +205,7 @@ void Assign_VIP()
 
 	// reset team 1's past VIP status if everyone has been a vip already
 	if(team_1_players == number_past_vips){
-		for_each_player (doot,i)
+		for_each_player(doot,i)
 		{
 			if(doot->client->pers.team == 1)
 				doot->pastVIP = FALSE;
@@ -213,7 +213,7 @@ void Assign_VIP()
 	}
 
 	// figure out who we need to assign VIP status to, and do it
-	for_each_player (doot,i)
+	for_each_player(doot,i)
 	{
 		if(doot->client->pers.team == 1 && doot->pastVIP == FALSE){
 			doot->crashType = CRASH_VIP;
@@ -234,7 +234,7 @@ void Assign_BOMBHOLDER()
 	int number_past_bombers = 0;
 
 	// count players and past bombholders on team 2 and make sure things are setup properly
-	for_each_player (doot,i)
+	for_each_player(doot,i)
 	{
 		if(doot->client->pers.team == 2){
 			team_2_players++;
@@ -249,7 +249,7 @@ void Assign_BOMBHOLDER()
 
 	// reset team 2's past VIP status if everyone has been a bombholder already
 	if(team_2_players == number_past_bombers){
-		for_each_player (doot,i)
+		for_each_player(doot,i)
 		{
 			if(doot->client->pers.team == 2)
 				doot->pastVIP = FALSE;
@@ -257,7 +257,7 @@ void Assign_BOMBHOLDER()
 	}
 
 	// figure out who we need to assign Bomber status to, and do it
-	for_each_player (doot,i)
+	for_each_player(doot,i)
 	{
 		if(doot->client->pers.team == 2 && doot->pastVIP == FALSE){
 			doot->crashType = CRASH_BOMBHOLDER;

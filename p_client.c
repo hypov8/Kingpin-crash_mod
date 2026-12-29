@@ -506,8 +506,8 @@ snap		UPDATESCORE
 
 
 void Touch_Item (edict_t *ent, edict_t *other, cplane_t *plane, csurface_t *surf);
-void grenade_Fire(edict_t *ent, int speed); // MH: release a grenade
-void molotov_Fire(edict_t *ent, int speed); // MH: release a molotov
+void Weapon_grenade_Fire(edict_t *ent, int speed); // MH: release a grenade
+void Weapon_molotov_Fire(edict_t *ent, int speed); // MH: release a molotov
 
 void TossClientWeapon (edict_t *self)
 {
@@ -558,13 +558,13 @@ void TossClientWeapon (edict_t *self)
 			if (!strcmp(self->client->pers.weapon->pickup_name, "grenade") && self->client->ps.gunframe > 20)
 			{
 				if (self->client->ps.gunframe <= 26)
-					grenade_Fire(self, 50);
+					Weapon_grenade_Fire(self, 50);
 				return;
 			}
 			if (!strcmp(self->client->pers.weapon->pickup_name, "molotov") && self->client->ps.gunframe > 13)
 			{
 				if (self->client->ps.gunframe <= 21)
-					molotov_Fire(self, 50);
+					Weapon_molotov_Fire(self, 50);
 				return;
 			}
 		}
@@ -869,6 +869,25 @@ void player_die (edict_t *self, edict_t *inflictor, edict_t *attacker, int damag
 
 //=======================================================================
 
+
+//hypov8: cleanup giving items
+extern void AutoLoadWeapon( gclient_t *client, gitem_t *weapon, gitem_t *ammo );
+gitem_t *giveNewItem(gclient_t *client, char *itemName, int itemCount, int ammoCount)
+{
+	gitem_t		*wep, *ammo;
+	wep = FindItem(itemName);
+	client->pers.selected_item = ITEM_INDEX(wep);   
+	client->pers.inventory[client->pers.selected_item] = itemCount;
+	if (ammoCount)
+	{
+		ammo = FindItem(wep->ammo);
+		client->ammo_index = ITEM_INDEX(ammo);
+		client->pers.inventory[client->ammo_index] = ammoCount;
+		AutoLoadWeapon(client, wep, ammo);
+	}
+	return wep;
+}
+
 /*
 ==============
 InitClientPersistant
@@ -877,8 +896,6 @@ This is only called when the game first initializes in single player,
 but is called after each death and level change in deathmatch
 ==============
 */
-extern void AutoLoadWeapon( gclient_t *client, gitem_t *weapon, gitem_t *ammo );
-extern int QweryClipIndex (gitem_t *item);
 
 // snap, changed this around alot to control what each type of player
 //    will spawn with: weapons, ammo, armor, etc
@@ -890,134 +907,41 @@ void InitClientPersistant (gclient_t *client, edict_t *ent)
 	memset(&client->pers, 0, offsetof(client_persistant_t, version));
 
 	// Ridah, start with Pistol in deathmatch
-	if (deathmatch->value && ent->playing_ingame == TRUE && (ent->crashType == CRASH_NORMAL || ent->crashType == CRASH_BOMBHOLDER))
-	{  
-
-		// JOSEPH 5-FEB-99-B
-		item = FindItem("Pipe");
-		// END JOSEPH
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 1;
-
-		// ** WEAPONS ** //
-		item = FindItem("pistol");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 1;
-		client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-		client->pers.inventory[client->ammo_index] = 40;
-//		ammo = FindItem (item->ammo);
-//		AutoLoadWeapon( client, item, ammo );
-// snap- this is a hack, for some reason this didnt work like it's supposed to
-		client->pers.weapon_clip[QweryClipIndex( item )] = 10;
-
-
-		item = FindItem("Shotgun");
-		client->pers.selected_item = ITEM_INDEX(item);   
-		client->pers.inventory[client->pers.selected_item] = 1;
-		client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-		client->pers.inventory[client->ammo_index] = 32;
-		ammo = FindItem (item->ammo);
-		AutoLoadWeapon( client, item, ammo );
-
+	if (deathmatch->value && ent->playing_ingame == TRUE 
+		&& (ent->crashType == CRASH_NORMAL || ent->crashType == CRASH_BOMBHOLDER))
+	{
+		// ** WEAPONS ** //		
+		item = giveNewItem(client, "Pipe", 1, 0);
+		giveNewItem(client, "Pistol", 1, 40);
+		giveNewItem(client, "Shotgun", 1, 32);
 
 		if (client->pers.team == 1)
 		{
-			if(ent->crashType == CRASH_NORMAL && level.crash_gametype == BOMB_MAP){
-				// snap, defuse kit
-				item = FindItem("defuse"); 
-				client->pers.selected_item = ITEM_INDEX(item);   
-				client->pers.inventory[client->pers.selected_item] = 1;
-			}
-
-			item = FindItem("grenade");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;  // number of grenades client gets
-
-			item = FindItem("msg90");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 10;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
-			item = FindItem("mp5");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 180;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
-			item = FindItem("m4a1");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 120;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
+			if(ent->crashType == CRASH_NORMAL && level.crash_gametype == BOMB_MAP)
+				giveNewItem(client, "defuse", 1, 0);// snap, defuse kit
+			giveNewItem(client, "grenade", 1, 0);
+			giveNewItem(client, "msg90", 1, 10);
+			giveNewItem(client, "mp5", 1, 180);
+			item = giveNewItem(client, "m4a1", 1, 120);
 		}
 		else if (client->pers.team == 2)
-		{
-			item = FindItem("molotov");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;  // number of grenades client gets
-
-			item = FindItem("awsm");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 10;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
-			item = FindItem("uzi");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 180;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
-			item = FindItem("dragunov");
-			client->pers.selected_item = ITEM_INDEX(item);
-			client->pers.inventory[client->pers.selected_item] = 1;
-			client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-			client->pers.inventory[client->ammo_index] = 120;
-			ammo = FindItem (item->ammo);
-			AutoLoadWeapon( client, item, ammo );
-
-			if(ent->crashType == CRASH_BOMBHOLDER){
-				// snap, bomb
-				item = FindItem("bomb"); 
-				client->pers.selected_item = ITEM_INDEX(item);   
-				client->pers.inventory[client->pers.selected_item] = 1;
-			}
-
+		{			
+			giveNewItem(client, "molotov", 1, 0);
+			giveNewItem(client, "awsm", 1, 10);
+			giveNewItem(client, "uzi", 1, 180);
+			item = giveNewItem(client, "dragunov", 1, 120);
+			if(ent->crashType == CRASH_BOMBHOLDER)
+				item = giveNewItem(client, "bomb", 1, 0);// snap, bomb
 		}
-
 		client->pers.weapon = item;
 
 		// ** ARMOR ** //
-
-		item = FindItem("Jacket Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
-
-		item = FindItem("Helmet Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
-
-		item = FindItem("Legs Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
+		giveNewItem(client, "Jacket Armor", 100, 0);
+		giveNewItem(client, "Helmet Armor", 100, 0);
+		giveNewItem(client, "Legs Armor", 100, 0);
 
 		// ** OTHER ** //
-
-		item = FindItem("flashlight");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 1;
+		giveNewItem(client, "flashlight", 1, 0);
 
 		client->pers.health			= 100;
 		client->pers.max_health		= 100;
@@ -1030,53 +954,20 @@ void InitClientPersistant (gclient_t *client, edict_t *ent)
 		client->pers.max_desertcal  = 0;
 		client->pers.max_bullets	= 200;
 		client->pers.max_shells		= 100;
-/*		client->pers.max_rockets	= 10;
-		client->pers.max_grenades	= 6;
-		client->pers.max_cells		= 200;
-		client->pers.max_slugs		= 90;
-		client->pers.max_magslug	= 50;
-		client->pers.max_trap		= 5;*/
-
 	}
 	else if (deathmatch->value && ent->playing_ingame == TRUE && ent->crashType == CRASH_VIP)
-	{  
-
+	{
 		// ** WEAPONS ** //
-
-		item = FindItem("desert"); 
-		client->pers.selected_item = ITEM_INDEX(item);   
-		client->pers.inventory[client->pers.selected_item] = 1;
-		client->ammo_index = ITEM_INDEX(FindItem(item->ammo));
-		client->pers.inventory[client->ammo_index] = 56;  
-    	ammo = FindItem (item->ammo);
-		AutoLoadWeapon( client, item, ammo );
-
-		client->pers.weapon = item;
-
-		item = FindItem("crowbar");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 1;
-
+		giveNewItem(client, "crowbar", 1, 0);
+		client->pers.weapon = giveNewItem(client, "desert", 1, 56);
 
 		// ** ARMOR ** //
-
-		item = FindItem("Jacket Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
-
-		item = FindItem("Helmet Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
-
-		item = FindItem("Legs Armor");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 100;
+		giveNewItem(client, "Jacket Armor", 100, 0);
+		giveNewItem(client, "Helmet Armor", 100, 0);
+		giveNewItem(client, "Legs Armor", 100, 0);
 
 		// ** OTHER ** //
-
-		item = FindItem("flashlight");
-		client->pers.selected_item = ITEM_INDEX(item);
-		client->pers.inventory[client->pers.selected_item] = 1;
+		giveNewItem(client, "flashlight", 1, 0);
 
 		client->pers.health			= 100;
 		client->pers.max_health		= 100;
@@ -2088,7 +1979,7 @@ void ClientBeginDeathmatch (edict_t *ent)
 	// MH: force them to chase a teammate if dead, so they can't spec other team
 	if (ent->client->pers.team && !ent->playing_ingame)
 	{
-		ChaseNext(ent);
+		ChaseNext(ent, 0);
 		if (ent->client->chase_target)
 		{
 			// MH: chase the VIP or bomb holder by default
@@ -2096,7 +1987,7 @@ void ClientBeginDeathmatch (edict_t *ent)
 			{
 				edict_t	*doot;
 				int i;
-				for_each_player (doot,i)
+				for_each_player(doot,i)
 				{
 					if (doot->crashType == CRASH_VIP)
 					{
@@ -2109,7 +2000,7 @@ void ClientBeginDeathmatch (edict_t *ent)
 			{
 				edict_t	*doot;
 				int i;
-				for_each_player (doot,i)
+				for_each_player(doot,i)
 				{
 					if (doot->crashType == CRASH_BOMBHOLDER)
 					{
@@ -2174,7 +2065,6 @@ void ClientBegin (edict_t *ent)
 {
 	int		i;
 	char *a;
-
 
 
 	client_connected = 1;
@@ -2649,15 +2539,20 @@ void ClientUserinfoChanged (edict_t *ent, char *userinfo)
 
 	// check maxrate
 	s = Info_ValueForKey (userinfo, "rate");
-	if (strlen(s) && (a=atoi(s))) {
-		if ((int)maxrate->value && a>(int)maxrate->value && (int)maxrate->value<15000) { // MH: the server will limit to 15000 so don't bother with higher here
-			if (!ent->client->resp.enterframe) {
+	if (strlen(s) && (a=atoi(s))) 
+	{
+		if ((int)maxrate->value && a>(int)maxrate->value && (int)maxrate->value<15000) 
+		{ // MH: the server will limit to 15000 so don't bother with higher here
+			if (!ent->client->resp.enterframe) 
+			{
 				edict_t *thinker;
 				thinker = G_Spawn();
 				thinker->think = maxrate_think;
 				thinker->nextthink = level.time + 2 + random()*2;
 				thinker->owner = ent;
-			} else {
+			}
+			else 
+			{
 				gi.cprintf(ent, PRINT_HIGH, "Server restricting rate to %d\n",(int)maxrate->value);
 /*				{
 					char buf[32];
@@ -2799,7 +2694,16 @@ void ClientUserinfoChanged (edict_t *ent, char *userinfo)
 
 	// MH: set VIP skin
 	if (ent->client->pers.team && ent->crashType == CRASH_VIP)
+	{
+#ifdef CRASH_VANILLA_WEPS 
 		s = "male_vip/001 056 057";
+#else
+		if (ent->s.number&1) //hypov8 todo rename this... 050
+			s = "male_vip/001 001 051"; //old kp mashup
+		else
+			s = "male_vip/gm1 gm1 051"; //gman (legs=backpack)
+#endif
+	}
 
 	if ((strstr(s, "female") == s))
 		ent->gender = GENDER_FEMALE;
@@ -3019,7 +2923,7 @@ qboolean ClientConnect (edict_t *ent, char *userinfo)
 		else
 			gi.dprintf ("%s (%s) connected\n", ent->client->pers.netname,ent->client->pers.ip);
 		// MH: notify everyone of the connecting player
-		for_each_player (doot,j)
+		for_each_player(doot,j)
 			if ((doot->client->pers.admin == ADMIN) || (doot->client->pers.rconx[0]))
 			{
 				// MH: display the client's country
@@ -3237,7 +3141,7 @@ void ClientDisconnect (edict_t *ent)
 			if (!g_edicts[i].client)
 				continue;
 			if (g_edicts[i].client->chase_target == ent)
-				ChaseNext(ent); // MH: chase someone else
+				ChaseNext(ent, 0); // MH: chase someone else
 		}
 
 		// MH: moved from below
@@ -3397,23 +3301,36 @@ void ClientThink (edict_t *ent, usercmd_t *ucmd)
 	if (ent->client->chase_target)
 	{
 		// snap, for alternate chase modes...
-		if (ucmd->upmove && 10 < (level.framenum - ent->client->chase_check)){
+		if (ucmd->upmove && 10 < (level.framenum - ent->client->chase_check))
+		{
 			ent->client->chase_check = level.framenum;
-			if(ent->client->chasemode == LOCKED_CHASE){
-				ent->client->chasemode = FREE_CHASE;
-				ent->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
+			ent->client->chasemode++;
+			if (ent->client->chasemode >= CHASE_COUNT)
+				ent->client->chasemode = CHASE_1ST;
+
+			if (ent->client->prechase_ps.fov)
+			{
+				if (ent->client->chasemode == CHASE_FREE) //hypov8 todo: check this
+				{
+					ent->client->prechase_ps.pmove.delta_angles[PITCH] = ANGLE2SHORT(ent->client->ps.viewangles[PITCH] - ent->client->resp.cmd_angles[PITCH] + 10);
+					ent->client->prechase_ps.pmove.delta_angles[YAW] = ANGLE2SHORT(ent->client->ps.viewangles[YAW] - ent->client->resp.cmd_angles[YAW]);
+				}
+				ent->client->ps = ent->client->prechase_ps;
 			}
-			else if(ent->client->chasemode == FREE_CHASE){
-				ent->client->chasemode = LOCKED_CHASE;
-				ent->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
-			}
+
+			ent->client->resp.scoreboard_frame = 0; // MH: trigger scoreboard update instead of calling DeathmatchScoreboard
 		}
-		if (ent->solid != SOLID_NOT){	// stop chasing
-			ent->client->chase_target = NULL;
-			ent->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
+
+		if (ent->solid != SOLID_NOT || ent->client->chase_target->solid == SOLID_NOT){	// stop chasing
+			//ent->client->chase_target = NULL;
+			//ent->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
+			// stop chasing
+			ChaseNext(ent, 0);
 		}
-		else{
-			if (ent->client->chasemode != FREE_CHASE) return; // MH: don't allow camera movement in locked chase mode
+		else
+		{
+			if (ent->client->chasemode != CHASE_FREE) 
+				return; // MH: don't allow camera movement in locked chase mode
 			goto chasing;
 		}
 	}
@@ -3509,8 +3426,16 @@ void ClientThink (edict_t *ent, usercmd_t *ucmd)
 			gi.dprintf( "SOUND TODO: Jet Pack firing\n" );
 			ent->s.sound = gi.soundindex("weapons/flame_thrower/flamepilot.wav");	// this should go into G_SetClientSound()
 		}
-		else */if(ent->playing_ingame && ( (level.modeset == MATCH && level.framenum < level.startframe + 10) || !level.is_spawn) ) // MH: delay reduced from 2s to 1s
-			return; // MH: just return
+		else */
+		if (ent->playing_ingame && ((level.modeset == MATCH && level.framenum < level.startframe + MATCH_HOLD_DELAY) || !level.is_spawn)) // MH: delay reduced from 2s to 1s
+		{
+			//hypov8 stop movemeant. allow enough time to switch wep...
+			ucmd->buttons &= ~BUTTON_ATTACK;
+			ucmd->forwardmove = 0;
+			ucmd->sidemove = 0;
+			client->ps.pmove.pm_type = PM_NORMAL;
+			//return; // MH: just return
+		}
 		else
 			client->ps.pmove.pm_type = PM_NORMAL;
 		
@@ -3556,6 +3481,12 @@ chasing:
 */
 	pm.cmd = *ucmd;
 
+# if 0 //todo
+	//mm2.1
+	//disable player movement while in air
+	if (client->trig_noMove && pm.s.pm_type < PM_SPECTATOR)
+		pm.cmd.forwardmove = pm.cmd.sidemove = pm.cmd.upmove = 0;
+#endif
 	pm.trace = PM_trace;	// adds default parms
 
 	pm.pointcontents = gi.pointcontents;
@@ -4029,6 +3960,10 @@ void ClientBeginServerFrame (edict_t *ent)
 */
 
 	client = ent->client;
+#ifdef HYPODEBUG //hypov8 debug
+	client->pers.lastpacket = curtime;
+	client->pers.idle = 0;
+#endif
 
 	// MH: check if they're lagged-out
 	if (client->pers.spectator != SPECTATING && curtime-client->pers.lastpacket >= 5000)
@@ -4079,9 +4014,9 @@ void ClientBeginServerFrame (edict_t *ent)
 					level.roundover_type = VIP_KILLED;
 
 				}
-
+#if 0 //hypov8 note: this is switching corps skins. resets at match start
 				ent->crashType = CRASH_NORMAL;
-
+#endif
 				ent->playing_ingame = FALSE;
 
 				CopyToBodyQue (ent); // MH: copy to body queue first

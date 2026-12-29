@@ -3828,7 +3828,6 @@ void SP_misc_model(edict_t *ent)
 	if (ent->spawnflags & 32)
 		ent->s.renderfx |= RF_GLOW;
 
-
 	//no shadow
 	if (ent->spawnflags & 64)
 		ent->s.renderfx2 |= RF2_NOSHADOW;

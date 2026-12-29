@@ -6,7 +6,16 @@
 #define TEAM_NAME_1 "Crash Squad"
 #define TEAM_NAME_2 "Crenshaw Mafia"
 
-#define CRASH_CLIENT_VERSION 6
+
+//use old weapon animations. needs new pak if ver7
+#define CRASH_VANILLA_WEPS
+
+#ifdef CRASH_VANILLA_WEPS
+	#define CRASH_CLIENT_VERSION 6
+#else
+	#define CRASH_CLIENT_VERSION 7 //hypov8
+#endif
+
 //END CDEATH
 
 #include "q_shared.h"
@@ -43,7 +52,10 @@
 
 // Papa 10.6.99 
 
-#define for_each_player(JOE_BLOGGS,INDEX) for(INDEX=1;INDEX<=maxclients->value;INDEX++)if((JOE_BLOGGS=&g_edicts[INDEX]) && JOE_BLOGGS->inuse && JOE_BLOGGS->client && JOE_BLOGGS->client->pers.connected)
+#define for_each_player(JOE_BLOGGS,INDEX) \
+for(JOE_BLOGGS=&g_edicts[1],INDEX=1;INDEX<=maxclients->value;JOE_BLOGGS++,INDEX++) \
+	if(JOE_BLOGGS->inuse && JOE_BLOGGS->client && JOE_BLOGGS->client->pers.connected)
+
 
 // Theses are the various mode a server can be in
 
@@ -52,21 +64,30 @@
 #define MATCH				2
 #define STARTINGMATCH		3
 #define PRE_MATCH			4
-#define	ENDGAMEVOTE			5 // MH: map voting
+#define	ENDGAME				5
+#define	ENDGAMEVOTE			6 // MH: map voting
+#define	LEVEL_CHANGEING		7
+
+#define LEVELEND_TIMEOUT 20.0f
 
 
 //snap - what caused round to be over
+
 #define	BOMB_DEFUSED		0
 #define	VIP_ESCAPED			1
 #define	VIP_LEFT			2
 #define TARGET_BOMBED		3
 #define VIP_KILLED			4
-#define TIMELIMIT_HIT		5
-#define TEAM_1_DEAD			6
-#define TEAM_2_DEAD			7
-#define BOTH_TEAMS_DEAD		8
-#define ROUND_RESTART		9
-//#define MAP_TIMELIMIT_HIT	10
+#define TIMELIMIT_HIT_VIP	5
+#define TIMELIMIT_HIT_BOM	6
+#define TEAM_1_DEAD			7
+#define TEAM_2_DEAD			8
+#define BOTH_TEAMS_DEAD		9
+#define ROUND_RESTART		10
+#define ROUND_COUNT			11
+//#define MAP_TIMELIMIT_HIT	11
+
+#define MATCH_HOLD_DELAY 30 //hypov8 add: sync delay to start playing
 
 // snap - crash map type
 // MH: added DM_MAP
@@ -123,12 +144,12 @@
 
 // snap -other radar defines
 //#define	SCANNER_UNIT                   32
-#define	SCANNER_RANGE                  4480 // MH: combined with SCANNER_UNIT
-#define	PIC_SCANNER                    "pics/radar.pcx"
+#define	SCANNER_RANGE                  1800 // MH: combined with SCANNER_UNIT
+//#define	PIC_SCANNER                    "pics/radar.pcx"
 #define	PIC_SCANNER_TAG                "radar"
-#define	PIC_DOT                        "pics/point.pcx"
+//#define	PIC_DOT                        "pics/point.pcx"
 #define	PIC_DOT_TAG                    "point"
-#define	PIC_DOT2                        "pics/point2.pcx"
+//#define	PIC_DOT2                        "pics/point2.pcx"
 #define	PIC_DOT2_TAG                    "point2"
 
 
@@ -139,16 +160,25 @@
 #define FULL	2
 
 // chasecam types
-#define LOCKED_CHASE		0
-#define FREE_CHASE			1
-
+enum chaseCam{
+	CHASE_LOCKED,
+	CHASE_FREE,
+	CHASE_EYECAM,
+	//helpers
+	CHASE_COUNT, //
+	CHASE_INIT = CHASE_LOCKED, //mode to use first
+	CHASE_1ST = 0 //begining of list
+};
+//#define LOCKED_CHASE		0
+//#define FREE_CHASE			1
+//#define EYECAM_CHASE		2
 
 // playing types
 #define SPECTATING			1
 #define PLAYING				0
 
 // the "gameversion" client command will print this plus compile date
-#define	GAMEVERSION	"Crash v0.6c"
+#define	GAMEVERSION	"Crash v0.6d"
 
 // protocol bytes that can be directly added to messages
 #define	svc_muzzleflash		1
@@ -271,13 +301,10 @@ typedef enum
 
 typedef enum
 {
+	CLIP_NONE,
 	CLIP_PISTOL,
 	CLIP_SHOTGUN,
-/*	CLIP_TOMMYGUN,
-	CLIP_SLUGS,
-	CLIP_GRENADES,
-	CLIP_ROCKETS,
-*/	CLIP_DESERT,
+	CLIP_DESERT,
 	CLIP_MP5,
 	CLIP_UZI,
 	CLIP_AWP,
@@ -286,8 +313,6 @@ typedef enum
 	CLIP_DRAG,
 	CLIP_MOLOTOV,
 	CLIP_GRENADE,
-	CLIP_NONE,
-//	CLIP_FLAMEGUN,
 	CLIP_BOMB,
 	CLIP_DEFUSE
 
@@ -433,7 +458,7 @@ typedef struct gitem_s
 	char		*precaches;		// string of all models, sounds, and images this item will use
 
 	// snap, ammo stuff
-	int			droppedammo;
+	//int			droppedammo; //hypov8 removed, causes bot hook to fail
 
 
 } gitem_t;
@@ -1400,8 +1425,9 @@ void PawnRight (edict_t *ent);
 // g_chase.c
 //
 void UpdateChaseCam(edict_t *ent);
-void ChaseNext(edict_t *ent);
+void ChaseNext(edict_t *ent, qboolean backward);
 void ChasePrev(edict_t *ent);
+void ChaseStop(edict_t *ent);
 
 //
 // unlagged.c
@@ -1442,6 +1468,8 @@ typedef struct
 	char		userinfo[MAX_INFO_STRING];
 	char		netname[16];
 	int			hand;
+
+	int			hypoOffset; //fix for bothook. match kp.sdk
 
 	qboolean	connected;			// a loadgame will leave valid entities that
 									// just don't have a connection yet
@@ -1558,8 +1586,8 @@ typedef struct
 	int			radarhint;	// MH: radar key display
 
 	int			checktime;	// MH: time for cvar checks
-	int			kickdelay;	// MH: moved from edict_s
-	char		*kickmess;	// MH: moved from edict_s
+	int			kickdelay;
+	char		*kickmess;
 
 	char		exhud[22 * MAX_QPATH]; // MH: extended HUD
 } client_respawn_t;
@@ -1571,6 +1599,12 @@ struct gclient_s
 	// known to server
 	player_state_t	ps;				// communicated by server to clients
 	int				ping;
+
+	// also known to kpded2 server (enabled via g_features)
+	int				pov;			// who's eyes we're looking through (eyecam chase)
+	int				team;			// sent to server browsers
+	qboolean		noents;			// remove all entities from view
+	int				framerate;		// client's framerate
 
 	// private to game
 	client_persistant_t	pers;
@@ -1615,7 +1649,7 @@ struct gclient_s
 	vec3_t		damage_blend;
 	vec3_t		v_angle;			// aiming direction
 	float		bobtime;			// so off-ground doesn't change it
-	vec3_t		oldviewangles;
+	vec3_t		oldviewangles[8];
 	vec3_t		oldvelocity;
 
 	float		next_drown_time;
@@ -1691,6 +1725,7 @@ struct gclient_s
 // snap, for new chasecam mode(s)
 	int			chasemode;
 	int			chase_check;
+	player_state_t prechase_ps;
 
 	int			mapvote; // MH: map voting
 
@@ -2057,6 +2092,7 @@ struct edict_s
 	char		skins[32];
 	int			anonwarn;
 
+
 // snap
 // yea, some of this stuff should go in the client structs,
 // but decided to put here instead, due to client structs getting cleared
@@ -2064,7 +2100,8 @@ struct edict_s
 // for movable props
 	int         map_origin[3];
 // for the bomb
-	int			at_target_frame;
+	int			at_target_frame_crouching;
+	int			at_target_frame_standing;
 	int			armed;
 	int			armframe;           
 	int			light_spawned;
@@ -2072,7 +2109,7 @@ struct edict_s
 	int			activate_bomb_frame;
 	int			deactivate_frame;
 // player info
-	int         playing_ingame;            //is the player in the game ?
+	int			playing_ingame;            //is the player in the game ?
 	int			crashType;  // CRASH_NORMAL or CRASH_VIP
 	int			pastVIP;    // has this person been a VIP already this map?
 // radio
@@ -2091,6 +2128,8 @@ struct edict_s
 	int			recoiltime;
 
 	int			freenum;  // position in ent to free array
+
+	int droppedammo; //hypov8 add: crash ammo for droped weapons. was in gitem_t!!!
 };
 
 // RAFAEL

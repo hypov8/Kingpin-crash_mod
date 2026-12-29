@@ -186,6 +186,7 @@ static void fire_lead (edict_t *self, vec3_t start, vec3_t aimdir, int damage, i
 	int			conweap = 0;
 	qboolean check_skin_change = false;
 
+
 	PlayerNoise(self, start, PNOISE_WEAPON);
 
 	tr = gi.trace (self->s.origin, NULL, NULL, start, self, MASK_SHOT );
@@ -727,7 +728,7 @@ void fire_shotgun (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int k
 
 	for (i = 0; i < count; i++)
 		// fire_lead (self, start, aimdir, damage, kick, TE_SHOTGUN, hspread, vspread, mod);
-	fire_lead (self, start, aimdir, damage, kick, TE_GUNSHOT, hspread, vspread, mod);
+		fire_lead (self, start, aimdir, damage, kick, TE_GUNSHOT, hspread, vspread, mod);
 
 	G_UndoTimeShiftFor(self); // MH: undo antilag stuff
 }

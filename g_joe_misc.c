@@ -7371,7 +7371,7 @@ void SP_props2_boat (edict_t *self)
 	else
 	{
 		VectorSet (self->mins, -80, -160, -38);
-		VectorSet (self->maxs, 80, 160, 38);	
+		VectorSet (self->maxs, 80, 160, 38);
 	}
 	
 	memset(&(self->s.model_parts[0]), 0, sizeof(model_part_t) * MAX_MODEL_PARTS);
