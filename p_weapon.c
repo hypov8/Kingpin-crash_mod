@@ -50,6 +50,18 @@ static const int ANIM_SMG[10]    = {0,  3,  4,  5,  6, 22, 23, 57, 58, 59};    /
 static const int ANIM_AR[10]     = {0,  8,  9, 10, 11, 36, 37, 57, 58, 59};    //assault rifle
 static const int ANIM_SNIPER[10] = {0, 13, 14, 32, 33, 59, 60, 62, 63, 65};    //sniper
 
+
+#define ANIM_NAD_mol ANIM_NAD
+#define ANIM_NAD_gre ANIM_NAD
+//sub machinegun
+#define ANIM_SMG_mp5 ANIM_SMG
+#define ANIM_SMG_uzi ANIM_SMG
+//assault rifle
+#define ANIM_AR_m41a ANIM_AR
+#define ANIM_AR_drag ANIM_AR
+//sniper
+#define ANIM_SNIPER_awp ANIM_SNIPER
+#define ANIM_SNIPER_msg ANIM_SNIPER
 #endif
 
 //NAD. sounds
